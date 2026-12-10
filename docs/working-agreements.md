@@ -64,6 +64,7 @@ doubt keep it private and ask.
     `git push origin main` to `piro-ok/Modding_Lab_7dtd` only. Before each push the unauthenticated
     `curl -s -o /dev/null -w "%{http_code}" https://api.github.com/repos/piro-ok/Modding_Lab_7dtd` must give `404`; anything else:
     no push, tell the user at once. Not covered: tags, other branches, force, any other repository (the showcase included).
+    Procedure for this push and for showcase pushes: `docs/push.md`.
 - Never force-push, never rewrite pushed history; this workbench's history is never rewritten at all (it is the proof of authorship).
 - What may go where: game text (`_vanilla_readonly/`, `chunks_src/`, the `english` column anywhere), the modpack's text and the PZ
   glossary copy stay private only. The UA translation is a derivative work: public only as the Nexus mod, never in a public repository
@@ -130,3 +131,9 @@ check scratch files and leftovers in `chunks_ua/`, re-run the validator on uncom
   as one comma-joined string (`lookup.ps1`, `collisions.ps1`).
 - `glossary.ps1 -Action Subset -Chunk` takes the chunk NAME (`blocks_019`), not the file path. Changing `forms` / `context` of an
   approved term needs `-Force` too (it is a technical fix: log an S-item).
+- Testing the read-only hook (2026-12-10): JSON typed into a Bash command lost its `\\` (the hook failed open, the test "passed"
+  wrongly), and a test command containing `rm` + a protected path was blocked by the live hook itself. Write each test input as a
+  JSON file with the Write tool (forward slashes in paths), then pipe the files: `powershell -File <hook> < case.json`.
+- nexusmods.com answers WebFetch with HTTP 403: Nexus pages (permissions tabs, mod pages) are read by the user.
+- `sed -i` on a file without CRLF trouble still dropped every CR of a fresh JSON file (2026-12-10): use Edit, or run
+  `normalize.ps1` right after; a `\7` in a sed replacement is read as a back-reference and the whole command fails.
