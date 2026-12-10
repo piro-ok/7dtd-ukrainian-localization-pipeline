@@ -1,0 +1,76 @@
+# Tools for Claude: scripts, calls, wave recipe
+
+> Written so a fresh session (after `/clear`) can work without rediscovering anything. Read it at the start of every session together
+> with `docs/ROADMAP.md` and `docs/working-agreements.md` (the latter holds the tool pitfalls). Each script's header (`.SYNOPSIS`)
+> is the full reference; this file says which one to use when, and how to call it from the Bash tool.
+
+## Calling from the Bash tool
+- From the repo root: `powershell -NoProfile -File scripts/<name>.ps1 <args>`; redirect with `2>&1`, never `*>&1` (pitfall list).
+- Cyrillic output is readable for the scripts that set UTF-8 output: `validate`, `lengths`, `spellcheck`, `selftest`, `lookup`,
+  `collisions`, `glossary -Action Subset/Usage`. Other PowerShell one-liners print mojibake: write their output to a file with
+  `Out-File -Encoding utf8` (or `[IO.File]::WriteAllLines`) and read that file.
+- `powershell -File` does not pass arrays: `lookup.ps1` / `collisions.ps1` take a list as ONE comma-joined string
+  (`-Exclude blocks_020,blocks_021`, `-Path "a,b"`); `validate` / `lengths` / `spellcheck` take one file or folder.
+- Cyrillic argument values worked (2026-12-03/04: `glossary.ps1 -Action Add -Forms "...", lookup.ps1 -Ua "..."`); for many values use a file
+  (`glossary.ps1 -Action Import -From <csv>`, `fill.ps1 -Tsv <file>`).
+- Scratch files: the session scratchpad (path in the system prompt). Scratch `.ps1` with Cyrillic need a BOM: write with the Write tool,
+  then `normalize.ps1 -Path <file> -Bom`, or prepend `printf '\xEF\xBB\xBF'`.
+- Chunk arguments: `prepare.ps1 -Chunk blocks_022`, `glossary.ps1 -Action Subset -Chunk blocks_022` and `collisions.ps1 -Chunk blocks_022`
+  take the NAME; `fill.ps1 -Chunk`, `spellcheck.ps1 -Path`, `lengths.ps1 -Path`, `validate.ps1 -Path` take a FILE path.
+
+## Scripts
+| Script | Writes | Use it for | Typical call |
+|---|---|---|---|
+| `extract.ps1` | `chunks_src` | cut vanilla into EN chunks; replays the snapshots of `paths.ps1` so borders never move (new keys = new chunks) | `extract.ps1` (never `-Fresh` with translations) |
+| `diff.ps1` | -Out only | game update report: added / removed / EN-changed keys between the last two snapshots, with chunk and our UA | `diff.ps1 [-Out <file>]` |
+| `prepare.ps1` | `chunks_ua` | start a chunk: copy EN, pre-fill identical EN from translation memory (listed as `review:`) | `prepare.ps1 -Chunk blocks_022 -SkipDead` (`-SkipDead` only blocks / shapes, required there) |
+| `deadkeys.ps1` | -Out only | which blocks / shapes keys the game never shows (D-036 A) | `deadkeys.ps1 [-Group shapes] [-Out <file>]` |
+| `glossary.ps1` | `glossary` | `Subset` term sheet of a chunk; `Usage` where a term lives; `Add` / `Import` terms; `Check` sanity | `glossary.ps1 -Action Subset -Chunk blocks_022` |
+| `lookup.ps1` | -Out only | how a word / block family was already translated (references before drafting) | `lookup.ps1 -En "Restaurant Booth" -Exclude blocks_020,blocks_021` (regex alternation works too) |
+| `fill.ps1` | `chunks_ua` | put a TSV `Key<TAB>ukrainian` into chunks (one chunk with `-Chunk <file>`, or by key over all chunks) | `fill.ps1 -Tsv <scratch>/wave.tsv` |
+| `validate.ps1` | nothing | 0 errors before every commit; warnings for review | `validate.ps1 -MaxShow 5000 > <scratch>/v_after.txt` |
+| `spellcheck.ps1` | -Out only | Hunspell on a wave (`-Deep` = LanguageTool, group passes); exceptions in `glossary/spell_exceptions.txt` | `spellcheck.ps1 -Path chunks_ua/blocks/blocks_022.csv` |
+| `lengths.ps1` | nothing | short UI strings where UA >= 1.8x EN | `lengths.ps1 -Path chunks_ua/blocks/blocks_022.csv` |
+| `collisions.ps1` | -Out only | one UA name for different EN (blocks / shapes); `same object` = expected, `review` = rename or explain | `collisions.ps1 -Chunk blocks_022` |
+| `normalize.ps1` | the file | CRLF / BOM after every Write tool or `sed -i` on a tracked file (`-Bom` for `.ps1` with Cyrillic) | `normalize.ps1 -Path <file>` |
+| `build.ps1` | `build` | the mod folder (`ModInfo.xml` + `Config/Localization.csv` only, no README since 1.1.0); `-Zip` = release archive `build/<Mod>-<ver>.zip`; copying into the game only on the user's command | `build.ps1 -Version 1.0.1 -Zip` |
+| `publish.ps1` | export target only (outside the repo) | showcase gate (`docs/github.md`): `check` = third-party text (whole values = error, 6-word runs = warning: read each), personal data, `forbidden_patterns`; `export` copies the manifest's files to the target, never pushes | `publish.ps1 -Action check` before every commit that changes a published file; `-Action export -Repo <name> [-Commit]` only in a G-step |
+| `selftest.ps1` | temp, removed | after any change in `scripts/`: all PASS before commit | `selftest.ps1` (a few minutes; regenerates `chunks_src`, which must come out identical) |
+Libraries (dot-sourced, never run): `paths.ps1` (layout, `Assert-SdtdWritable`), `sdtd_lib.ps1` (CSV, chunk files, dead keys),
+`glossary_lib.ps1` (glossary format, matcher), `ua_rules.ps1` (calques, Russian letters, crude words), `spell_lib.ps1`.
+
+## Wave recipe: blocks / shapes (step 5, item 7)
+1. `git status` clean; `prepare.ps1 -Chunk <c> -SkipDead`. A chunk with few live rows (< ~120) joins the next one in the same wave
+   (up to ~250 live rows); check the `review:` keys it pre-filled.
+2. List the rows: a PowerShell one-liner `Import-Csv ... | % { $_.Key + ' | ' + $_.english }` into a file, then read the file.
+3. References: `glossary.ps1 -Action Subset -Chunk <c>`; `lookup.ps1 -En "<families>" -Exclude <c>` (same family already done,
+   shapes twins `shape<key>`); `glossary/blocks_dictionary.md` (modifiers, colours by gender, word order). Unclear object (colour of
+   what? a switch or a pipe?): read the block in `_vanilla_readonly/Data/Config/blocks.xml` (`Extends`, `Model`, `CreativeMode`,
+   `TintColor`) in a read-only call of its own.
+4. Draft: a scratch `.ps1` (BOM) with a colour map per gender (fem / masc / plural), regex patterns per family and a `$fix` table
+   for one-off names, writing `Key<TAB>ukrainian`. Then read EVERY drafted line and fix by hand (word order, agreement, naturalness).
+5. `fill.ps1 -Tsv <tsv>` (several chunks: no `-Chunk`).
+6. `validate.ps1 -MaxShow 5000 > after.txt`, diff against the output before the wave (`sort` both): every new warning is either
+   fixed, or expected and named in the report (glossary `forms` gap -> technical fix + S-item; deliberate same-EN difference).
+7. `spellcheck.ps1 -Path <file>` (0 unknown or an exception with a reason), `lengths.ps1 -Path <file>`, `collisions.ps1 -Chunk <c>`
+   (`review:` lines need action).
+8. New recurring words -> glossary candidates (`glossary.ps1 -Action Add -Status candidate -Tags block ...`), re-run validate (no new
+   warnings). New modifier or rule -> a row in `glossary/blocks_dictionary.md`.
+9. Docs: ROADMAP status paragraph + move the ▶; a line in `docs/history.md` (journal table); S-items in `glossary/disputes_archive.md`
+   (newest on top) + index line in `glossary/disputes.md`. `normalize.ps1` on every touched file, `validate.ps1` once more, commit.
+10. Report to the user in Ukrainian: done, «Вирішив сам», «Варто глянути», questions (only per "Autonomy"), what is left.
+
+## Game update recipe (ROADMAP step 9; first run 3.4.0 -> 3.5.0, 2026-12-10)
+1. Facts first: `appmanifest_251570.acf` buildid, version line in the newest `%APPDATA%\7DaysToDie\logs` client log (copy it to
+   `logs/<date>_v<ver>/`: mod loaded? exceptions?), SHA256 of the game `Localization.csv` vs the current snapshot.
+2. The USER copies the new snapshot (read-only area) into `_vanilla_readonly/v<ver>-b<build>/` with:
+   `robocopy "<game>\Data\Config" "<repo>\_vanilla_readonly\v<ver>-b<build>\Data\Config" /E /XF Localization.csv` and
+   `robocopy "<game>\Data\Config" "<repo>\_vanilla_readonly\v<ver>-b<build>" Localization.csv` (in the message to the user both
+   placeholders are filled with the real paths); I check every file by SHA256.
+3. Append the folder name to `$SdtdVanillaSnapshots` in `scripts/paths.ps1` (the last entry = the current game).
+4. `diff.ps1` (report), then `extract.ps1`: new keys land in new chunks (`<group>_NNN` after the group's last); selftest checks borders.
+5. New chunks: `prepare.ps1` (blocks / shapes with `-SkipDead`) -> wave recipe. Removed keys: delete their rows from `chunks_ua`.
+   EN changed: the validator reports the row as stale; update `english` and re-translate. Changed `Data/Config` XML: read the diff
+   (new items / blocks may need context; dead-key rules read the current snapshot).
+6. `validate` (0 errors, no new warnings), `spellcheck`, `lengths`, `selftest`; `build.ps1 -Version 1.<n+1>.0 -Zip`; changelog line in
+   `docs/release/nexus.md`; commit; tag `v1.<n+1>.0`. Copy into `Mods` and upload to Nexus only on the user's word.
