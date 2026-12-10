@@ -74,6 +74,9 @@ doubt keep it private and ask.
   control, blob size check, unauthenticated API call gives `404` (recipe in `docs/github.md`).
 - A public repository: read every file before its first push, collapse to one reviewed commit; no quoted game or modpack lines
   beyond a few words, no local paths, no personal data (real e-mail, Steam IDs, Windows user name).
+- Modpack text and its translation (user 2026-12-10): allowed in this workbench and its private backup only, as a backup
+  against a PC failure; never in any public repository, gist, issue or link. Files that the showcase publishes carry no
+  modpack specifics (they live in the modpack notes and in files the showcase manifest excludes).
 - Modpack add-on: before publishing it anywhere, read the modpack's permissions, record them in the modpack notes (`docs/`, see the
   CLAUDE.md map; quote, date, source) and show them to the user.
 - Signed commits (global git config): if a commit fails on signing, stop and report. Never `--no-gpg-sign`, never change the git

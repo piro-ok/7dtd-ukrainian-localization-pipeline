@@ -9,24 +9,53 @@ Twitch chat command (TwitchAction_*Command, TwitchCommand_*) whose UA is not the
 Warnings: crude word above the register ceiling (D-001); leading/trailing spaces differ from EN; UA identical to EN (except Twitch commands); same EN translated differently; LF instead of CRLF;
 approved glossary term in EN but not found in UA (by its forms / auto stems).
 -Glossary: glossary json (default glossary/glossary.json; a missing file = no term checks).
+-Layer pack (default vanilla): the pack layer's chunks (default folder: its chunks_ua). The EN source is the layer's merged pack EN
+(-PackEn, default: the PackEnCsv of paths.ps1, written by extract.ps1 -Layer pack) instead of vanilla, so "unknown key" and "stale
+EN" are checked against it; the NoTranslate flag is not checked (mods set it unreliably, the game ignores it); a key the pack layer
+left English (_skipped.csv next to the EN source: POI names) is an ERROR with its reason; an 'extra' folder holds keys the pack's
+XML asks for but no file defines (same rules as D-026, against the pack EN source). Two more warnings, against the vanilla layer's
+UA: the same EN is translated differently there; a vanilla key whose EN the pack changed still carries the UA of the old EN.
 Read-only: writes nothing. Exit code 1 when there are errors. UTF-8 WITH BOM (contains Cyrillic).
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\validate.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\validate.ps1 -Path .\chunks_ua\UI\UI_001.csv -AllowEmpty
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\validate.ps1 -Layer pack
 #>
-param([string]$Path, [switch]$AllowEmpty, [int]$MaxShow = 60, [string]$Glossary)
+param([string]$Path, [switch]$AllowEmpty, [int]$MaxShow = 60, [string]$Glossary, [ValidateSet('vanilla', 'pack')][string]$Layer = 'vanilla',
+    [string]$PackEn)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 . "$PSScriptRoot\sdtd_lib.ps1"
-$L = Get-SdtdLayout
+$L = Get-SdtdLayout -Layer $Layer
 if (-not $Path) { $Path = $L.ChunksUa }
+$isPack = ($Layer -eq 'pack')
 
 . "$PSScriptRoot\ua_rules.ps1"
 $calqueRx = $script:SdtdCalqueRegex
 $russianRx = $script:SdtdRussianRegex
 
+# $vanilla = the EN source of the layer: key -> row with `english` (vanilla Localization.csv, or the pack EN source)
 $vanilla = @{}
-foreach ($v in Import-SdtdVanilla) { $vanilla[$v.Key] = $v }
+$skippedRef = @{}      # pack layer: key left English -> reason
+$vanUaByEn = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)   # pack layer: vanilla-layer EN (case-sensitive) -> distinct UA
+$vanUaByKey = @{}      # pack layer: vanilla-layer key -> UA
+if ($isPack) {
+    if (-not $PackEn) { $PackEn = $L.PackEnCsv }
+    if (-not (Test-Path -LiteralPath $PackEn)) { throw "Pack EN source not found: $PackEn (run extract.ps1 -Layer pack)" }
+    foreach ($v in Import-Csv -Encoding UTF8 -LiteralPath $PackEn) { $vanilla[$v.Key] = $v }
+    $skFile = Join-Path (Split-Path -Parent $PackEn) '_skipped.csv'
+    if (Test-Path -LiteralPath $skFile) { foreach ($s in Import-Csv -Encoding UTF8 -LiteralPath $skFile) { $skippedRef[$s.Key] = [string]$s.reason } }
+    foreach ($f in Get-SdtdChunkFiles $L.VanillaChunksUa) {
+        foreach ($r in Import-Csv -Encoding UTF8 -LiteralPath $f.FullName) {
+            if (-not $r.ukrainian) { continue }
+            $en0 = [string]$r.english
+            if (-not $vanUaByEn.ContainsKey($en0)) { $vanUaByEn[$en0] = New-Object System.Collections.Generic.List[string] }
+            if (-not $vanUaByEn[$en0].Contains([string]$r.ukrainian)) { $vanUaByEn[$en0].Add([string]$r.ukrainian) }
+            if (-not $vanUaByKey.ContainsKey($r.Key)) { $vanUaByKey[$r.Key] = [string]$r.ukrainian }
+        }
+    }
+}
+else { foreach ($v in Import-SdtdVanilla) { $vanilla[$v.Key] = $v } }
 
 $issues = New-Object System.Collections.Generic.List[object]
 function Add-Issue($Level, $File, $Key, $Msg) { $issues.Add([pscustomobject]@{ Level = $Level; File = $File; Key = $Key; Msg = $Msg }) }
@@ -74,10 +103,21 @@ foreach ($f in $files) {
         if ($script:SdtdFixedKeys -contains $k) { Add-Issue 'ERROR' $rel $k 'fixed key: written by build.ps1, remove it from the chunk'; continue }
         if ($isExtra) {
             # D-026 B: key missing from vanilla; our own `english` is the reference for markup and glossary checks.
-            if ($vanilla.ContainsKey($k)) { Add-Issue 'ERROR' $rel $k 'extra key now exists in vanilla Localization.csv (game update?): move the row to its normal chunk with the vanilla EN'; continue }
+            if ($vanilla.ContainsKey($k)) {
+                if ($isPack) { Add-Issue 'ERROR' $rel $k 'extra key now exists in the pack EN source (pack update?): move the row to its normal chunk with that EN'; continue }
+                Add-Issue 'ERROR' $rel $k 'extra key now exists in vanilla Localization.csv (game update?): move the row to its normal chunk with the vanilla EN'; continue
+            }
             if (-not ([string]$r.context).Trim()) { Add-Issue 'ERROR' $rel $k 'extra key needs the reason in `context` (which code asks for it)' }
             if (-not $en.Trim()) { Add-Issue 'ERROR' $rel $k 'extra key needs a reference text in `english`'; continue }
             $v = [pscustomobject]@{ english = $en }
+        }
+        elseif ($isPack) {
+            if (-not $vanilla.ContainsKey($k)) {
+                if ($skippedRef.ContainsKey($k)) { Add-Issue 'ERROR' $rel $k ('key is left English in the pack layer (' + $skippedRef[$k] + '): remove the row'); continue }
+                Add-Issue 'ERROR' $rel $k 'key not in the pack EN source (pack update? re-run extract.ps1 -Layer pack; a key the pack XML needs but no file defines goes to an extra folder, as D-026)'; continue
+            }
+            $v = $vanilla[$k]
+            if ($en -cne $v.english) { Add-Issue 'ERROR' $rel $k 'EN text differs from the pack EN source (stale translation: re-check and update english)' }
         }
         else {
             if (-not $vanilla.ContainsKey($k)) { Add-Issue 'ERROR' $rel $k 'key not in vanilla Localization.csv (a key the game needs but vanilla lacks goes to chunks_ua\extra, D-026)'; continue }
@@ -114,6 +154,15 @@ foreach ($f in $files) {
             if ($ua -cne $v.english) { Add-Issue 'ERROR' $rel $k 'Twitch chat command must stay English (disputes D-040 B): UA = EN' }
         }
         elseif ($ua -ceq $v.english -and $v.english -match '\p{L}{4,}') { Add-Issue 'WARN' $rel $k 'UA identical to EN' }
+        if ($isPack -and -not $isExtra) {
+            # consistency with the vanilla layer: the same EN text, and a vanilla key whose EN the pack changed
+            if ($vanUaByEn.ContainsKey($v.english) -and -not $vanUaByEn[$v.english].Contains($ua)) {
+                Add-Issue 'WARN' $rel $k ('same EN translated differently in the vanilla layer: ' + ($vanUaByEn[$v.english] -join ' | '))
+            }
+            if ([string]$v.class -like 'vanilla-changed*' -and $vanUaByKey.ContainsKey($k) -and $vanUaByKey[$k] -ceq $ua) {
+                Add-Issue 'WARN' $rel $k 'UA equals the vanilla UA of the old EN (the pack changed this EN: re-translate)'
+            }
+        }
         if (-not $enToUa.ContainsKey($en)) { $enToUa[$en] = @{} }
         if (-not $enToUa[$en].ContainsKey($ua)) { $enToUa[$en][$ua] = $k }
     }

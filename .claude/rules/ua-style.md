@@ -10,7 +10,9 @@ paths:
 ## Voice
 - Post-apocalyptic, harsh survival. Living, natural Ukrainian gamer language: no officialese (канцелярит), no Russian calques, no word-for-word MT.
 - Forbidden calques (never in UA text): лут, лутати, крафт, крафтити, скіли, дамаг, хілка, просунутий (рос. «продвинутый»; user 2026-12-02).
-  Use: здобич / обшукувати, виготовлення / виготовити, навички, шкода, аптечка/лікування, передовий / вдосконалений / майстерний / хитрий. Check `glossary/glossary.json` first; never load `_reference_readonly/pz/glossary.json` whole (2.9 MB).
+  Use: здобич / обшукувати, виготовлення / виготовити, навички, шкода, аптечка/лікування, передовий / вдосконалений / майстерний / хитрий.
+- «Виглядати» in the sense «to look (like), to appear» is a calque (user 2026-12-10, D-050): «мати вигляд», «вигляд у тебе кепський»,
+  «наганяйте страху», «додайте собі шику», «будьте як…», «виходить чудово». «Виглядати з вікна / когось» (peek, wait for) is fine. Check `glossary/glossary.json` first; never load `_reference_readonly/pz/glossary.json` whole (2.9 MB).
 - A glossary term with status `approved` is locked: change its `ua` only through an item in `glossary/disputes.md` (ends with an empty
   `Decision:` line). Technical fields that change no text (`forms`, `context`, `note`, false-hit `forbidden`) are fixed without a dispute
   and logged in `disputes_archive.md`, section «Вирішено самостійно» (+ index line in `disputes.md`) (`docs/working-agreements.md`, "Autonomy").
@@ -19,6 +21,8 @@ paths:
   only the unit word is translated.
 - Plurals: the game has no plural forms. When a word follows a number filled in by code (`{0} days`, `Kill {0} zombies`), use a neutral
   form that reads right for any number: «Днів: {0}», «{0} д.», «Убити зомбі: {0}». Never pick one case form (днів/дні/день) for `{0}`.
+- A level / tier number follows the noun: «рівня 5», «завдання рівня 1», «досвід до рівня 56», never «5 рівня» (applied at the
+  LanguageTool pass 2026-12-03, 14 rows).
 - Ukrainian apostrophe: `'` (U+0027) everywhere. The spike showed both `'` and `ʼ` render and look alike in the game font, so the plain one
   wins (easy to type and check). `ʼ` is not used.
   Quotes `«»` only where EN has quotes.
