@@ -11,7 +11,7 @@ The mod itself: [Ukrainian Localization on Nexus Mods](https://www.nexusmods.com
 
 | | |
 |---|---|
-| Release | 1.1.0 for game version V 3.5.0 (b16); first release 1.0.0 on 2026-12-08, 12 days after the work started |
+| Release | 1.1.1 for game version V 3.5.0 (b16); first release 1.0.0 on 2026-12-08, 12 days after the work started |
 | Scope | 22,755 strings, about 142,000 English words translated into about 125,000 Ukrainian words (words counted as runs of letters, without tags and placeholders): all player-visible text of the base game (menus, items, blocks, skills, quests, challenges, loading tips, NPC and bandit voice lines, Twitch integration, editor tools). About 2,000 block keys that the game never displays were identified from its data and left out |
 | Terminology | glossary of 952 terms (916 approved); 49 terminology and style questions decided by the author and logged with the reasons |
 | Game updates | V 3.5.0 handled on 2026-12-10 (26 new strings, release 1.1.0): a diff between game snapshots finds new, changed and removed strings; part borders never move, so translated files stay stable |
@@ -74,7 +74,7 @@ copying, modifying or redistributing it needs the author's permission.
 
 | | |
 |---|---|
-| Реліз | 1.1.0 для версії гри V 3.5.0 (b16); перший реліз 1.0.0 — 2026-12-08, через 12 днів після початку роботи |
+| Реліз | 1.1.1 для версії гри V 3.5.0 (b16); перший реліз 1.0.0 — 2026-12-08, через 12 днів після початку роботи |
 | Обсяг | 22 755 рядків, близько 142 000 англійських слів, у перекладі — близько 125 000 українських (словом вважається послідовність літер, без тегів і плейсхолдерів): увесь текст базової гри, який бачить гравець (меню, предмети, блоки, навички, завдання, випробування, поради на завантаженні, репліки NPC і бандитів, інтеграція з Twitch, інструменти редактора). Близько 2 000 ключів блоків, яких гра ніколи не показує, визначено за її даними й не перекладено |
 | Термінологія | глосарій на 952 терміни (916 затверджено); 49 питань термінології та стилю вирішив автор, рішення записано з причинами |
 | Оновлення гри | V 3.5.0 опрацьовано 2026-12-10 (26 нових рядків, реліз 1.1.0): порівняння знімків гри знаходить нові, змінені й видалені рядки; межі частин не зсуваються, тож перекладені файли лишаються стабільними |
