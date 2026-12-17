@@ -104,6 +104,41 @@ public class SdtdTermMatcher
         }
         return found.ToArray();
     }
+
+    // Like Match, but the longest match wins: an occurrence lying wholly inside a longer matched occurrence of another term
+    // does not count ("Head Torch" hides "Torch"). A term is returned when at least one of its occurrences is not
+    // hidden (a standalone "Torch" elsewhere in the text still counts). Partial overlaps count for both terms.
+    // Used by the validator's term check only (Test-SdtdTermUse); Match stays the plain one for counts and usage reports.
+    public int[] MatchOuter(string text)
+    {
+        var t = Tokenize(text);
+        var occ = new List<int[]>(); // {term index, start token, token count}
+        for (int i = 0; i < t.Count; i++)
+        {
+            List<int> l;
+            if (!byFirst.TryGetValue(t[i], out l)) continue;
+            foreach (int ti in l)
+            {
+                string[] tt = toks[ti];
+                if (i + tt.Length > t.Count) continue;
+                bool ok = true;
+                for (int j = 1; j < tt.Length; j++) if (t[i + j] != tt[j]) { ok = false; break; }
+                if (ok) occ.Add(new int[] { ti, i, tt.Length });
+            }
+        }
+        var found = new List<int>();
+        var seen = new HashSet<int>();
+        foreach (int[] a in occ)
+        {
+            bool hidden = false;
+            foreach (int[] b in occ)
+            {
+                if (b[2] > a[2] && b[1] <= a[1] && b[1] + b[2] >= a[1] + a[2]) { hidden = true; break; }
+            }
+            if (!hidden && seen.Add(a[0])) found.Add(a[0]);
+        }
+        return found.ToArray();
+    }
 }
 '@
 }
@@ -289,20 +324,20 @@ function New-SdtdTermChecker {
 }
 
 function Test-SdtdTermUse {
-    # Problems for one row (call as @(Test-SdtdTermUse ...)): [pscustomobject]@{ Level; Msg }. Forbidden form -> ERROR; term not found (by stems) -> WARN.
+    # Problems for one row (call as @(Test-SdtdTermUse ...)): [pscustomobject]@{ Level; Term; Msg }. Forbidden form -> ERROR; term not found (by stems) -> WARN.
     param([Parameter(Mandatory = $true)]$Checker, [string]$English, [string]$Ukrainian)
     $res = New-Object System.Collections.Generic.List[object]
     if (-not $English -or -not $Ukrainian) { return }
-    foreach ($i in $Checker.Matcher.Match($English)) {
+    foreach ($i in $Checker.Matcher.MatchOuter($English)) {
         $t = $Checker.Info[$i]
         foreach ($f in $t.Forbidden) {
             $m = (Get-SdtdUaRegex $f).Match($Ukrainian)
-            if ($m.Success) { $res.Add([pscustomobject]@{ Level = 'ERROR'; Msg = ("glossary: '{0}' is forbidden for '{1}' (use '{2}')" -f $m.Value, $t.Term, $t.Ua) }) }
+            if ($m.Success) { $res.Add([pscustomobject]@{ Level = 'ERROR'; Term = $t.Term; Msg = ("glossary: '{0}' is forbidden for '{1}' (use '{2}')" -f $m.Value, $t.Term, $t.Ua) }) }
         }
         if ($t.Stems.Count -eq 0) { continue }
         $hits = @($t.Stems | Where-Object { (Get-SdtdUaRegex $_).IsMatch($Ukrainian) }).Count
         $ok = ($t.Any -and $hits -gt 0) -or (-not $t.Any -and $hits -eq $t.Stems.Count)
-        if (-not $ok) { $res.Add([pscustomobject]@{ Level = 'WARN'; Msg = ("glossary: '{0}' => '{1}' not found (stems: {2})" -f $t.Term, $t.Ua, ($t.Stems -join '|')) }) }
+        if (-not $ok) { $res.Add([pscustomobject]@{ Level = 'WARN'; Term = $t.Term; Msg = ("glossary: '{0}' => '{1}' not found (stems: {2})" -f $t.Term, $t.Ua, ($t.Stems -join '|')) }) }
     }
     return $res.ToArray()
 }

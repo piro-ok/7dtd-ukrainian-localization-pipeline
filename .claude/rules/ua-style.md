@@ -9,7 +9,7 @@ paths:
 
 ## Voice
 - Post-apocalyptic, harsh survival. Living, natural Ukrainian gamer language: no officialese (канцелярит), no Russian calques, no word-for-word MT.
-- Forbidden calques (never in UA text): лут, лутати, крафт, крафтити, скіли, дамаг, хілка, просунутий (рос. «продвинутый»; user 2026-12-02).
+- Forbidden calques (never in UA text): лут, лутати, крафт, крафтити, скіли, дамаг, хілка, просунутий (рос. «продвинутый»; user 2026-12-02), безумний (user 2026-12-18; `glossary/style_flags.txt`).
   Use: здобич / обшукувати, виготовлення / виготовити, навички, шкода, аптечка/лікування, передовий / вдосконалений / майстерний / хитрий.
 - «Виглядати» in the sense «to look (like), to appear» is a calque (user 2026-12-10, D-050): «мати вигляд», «вигляд у тебе кепський»,
   «наганяйте страху», «додайте собі шику», «будьте як…», «виходить чудово». «Виглядати з вікна / когось» (peek, wait for) is fine. Check `glossary/glossary.json` first; never load `_reference_readonly/pz/glossary.json` whole (2.9 MB).
@@ -53,21 +53,27 @@ paths:
 - Where it lives (2026-11-27 count, EN regex, rough): strong profanity in ~179 rows (UI_Subtitles 158, Quest letters 12, progression 4,
   items 3, buffs 2); mild crude humor in ~118 more (UI_Subtitles 90, the rest in items, twitch, progression, buffs).
 
-## Visual homographs with Russian (EXPERIMENTAL, user 2026-12-02: keep only if it does not harm)
-- A word may be normative Ukrainian yet spelled exactly like a Russian word (often with «и», which bilinguals read as Russian «і»);
-  in names it reads as a russism. Scope: names, titles, perk/attribute ranks, slang, lore. When a living native synonym with clear
-  Ukrainian phonetics (і, ї, є, ґ, native roots/suffixes) exists, prefer it: Дубина -> Довбня / Дрюк; Удача -> Талан; Громила ->
-  Здоровань / Викидайло; Костолом -> Кістколом; Порядок -> Лад; Слабак -> Хирляк.
+## Words that look Russian (user 2026-12-02; reason given 2026-12-18)
+- Why: Ukrainian players are almost all bilingual and read on autopilot. Letters only Ukrainian has (і, ї, є, ґ, ') tell the eye
+  «this is Ukrainian»; a line without them is undecided until read. A word the same as, or close to, its Russian counterpart
+  (безумний ~ безумный, Удача, Громила) then triggers «was this even translated?», and the line reads as a russism or as MT,
+  even when the word is in the dictionary.
+- So: when a good synonym exists that people know and use (not one that lives only in dictionaries), prefer it: Дубина -> Довбня /
+  Дрюк; Удача -> Талан; Громила -> Здоровань / Викидайло; Костолом -> Кістколом; Порядок -> Лад; Слабак -> Хирляк; безумний ->
+  несамовитий / божевільний, безумство -> божевілля / шаленство (D-070). Most weight in names, titles, ranks, slang, lore, short
+  labels; in running text where a plain synonym fits as well. Looking alike is not by itself a reason to change a word.
 - Safeguards: never for basic words (вода, рука, сила) or UI terms where clarity suffers; internationalisms stay (Ковбой, Сталкер,
   Самурай, Генерал, Атлет, Снайпер); no rare archaisms players will not understand. An `approved` glossary term changes only
   through a dispute. Already translated text is not rewritten silently: list candidates for the user, the user decides.
-- Experiment log: if the rule causes harm (unclear words, churn, conflicts with the glossary), note it in the wave report.
+- If the rule causes harm (unclear words, churn, conflicts with the glossary), note it in the wave report.
 
 ## Markup and syntax (game-breaking if wrong)
 - Keys identical to the source; no new/removed/renamed/duplicated keys; no empty UA values (leave the row out instead: the game falls back to English).
 - Keep byte-for-byte: color tags `[DECEA3]`, `[FFB400]`, `[00FF00]`, any `[RRGGBB]` and the closing `[-]`; placeholders `{0}` `{1}` `{2}`
   (count and numbers must match EN, order may change); key bindings `[action:local:Activate]`, `[action:permanent:Activate]` and every other
-  `[action:...]`; `{cvar(...)}`-style tokens.
+  `[action:...]`; `{cvar(...)}`-style tokens. Only exception: a `{cvar(name:format)}` whose format text the player sees may carry
+  a translated format when the exact EN -> UA pair is listed in `glossary/markup_exceptions.csv` (D-058; `validate.ps1` checks
+  that the pair is safe: same name, same `;` sections and `#` count, no `0-9 . , % \ ' " : [ ] E e` in the UA format).
 - Line break = the two characters backslash + `n` (`\n`) exactly as in EN; never a real newline inside a field unless EN has one.
 - CSV: a field containing `,` `"` or a newline is wrapped in `"..."`, inner `"` doubled (`""`). Count of fields per row must match the header.
 - Do not translate rows marked `NoTranslate` (`x`) in vanilla; editor/debug categories are lowest priority.
