@@ -11,6 +11,9 @@
   (`Decision:A`, `Decision: A`, `Рішення:`). Re-read the file at the start of a turn. No objection = accepted recommendation.
 - Test deploys come with a short TEST CARD: 3-6 checks, where to click with the exact Ukrainian labels as the game shows them, what a good
   result looks like, and what is expected to stay English at this stage (so it is not taken for a bug). Free play is enough beyond that.
+- Parallel testing: STOPPED by the user on 2026-12-22 (it risked mixing contexts). Tests run in sequence again: a build goes
+  into the game on the user's command, a test card, results, then the next work. Do not ask for test results at every stop.
+  The game's `Mods` copy changes only on the user's command.
 - Screenshots: for layout-sensitive text (long UI labels, tooltips, journal) ask for one screenshot per layout type and say what to look at.
   An oddity seen after many reloads is re-checked after a game restart before it is treated as a translation bug.
 
@@ -132,6 +135,11 @@ check scratch files and leftovers in `chunks_ua/`, re-run the validator on uncom
 - `powershell -File x.ps1 -Path a, b` passes `a` and `b` as separate arguments: `b` bound positionally to the next parameter (`-Out`),
   and the script tried to write into a folder. Scripts with a `-Out` use `[CmdletBinding(PositionalBinding = $false)]` and take lists
   as one comma-joined string (`lookup.ps1`, `collisions.ps1`).
+- `[Array]::Sort($keys, $items, $comparer)` called from PowerShell sorts a converted COPY of `$items` (an `object[]` of
+  `pscustomobject`): the keys come out sorted, the items do not. A merge replay ran in the wrong mod order unnoticed (2026-12-22).
+  Sort objects with `$list.Sort([Comparison[object]] { param($x, $y) $cmp.Compare($x.Name, $y.Name) })` and check the first item.
+- A scratch `.ps1` with Cyrillic needs a BOM (`normalize.ps1 -Bom`), or PowerShell 5.1 misreads it; one-letter function names can
+  hit built-in aliases (`R` = `Invoke-History`).
 - `glossary.ps1 -Action Subset -Chunk` takes the chunk NAME (`blocks_019`), not the file path. Changing `forms` / `context` of an
   approved term needs `-Force` too (it is a technical fix: log an S-item).
 - Testing the read-only hook (2026-12-10): JSON typed into a Bash command lost its `\\` (the hook failed open, the test "passed"
